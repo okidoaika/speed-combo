@@ -45,6 +45,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--felt2);color:var
 .deal{animation:deal .2s ease-out}@keyframes deal{0%{transform:translateY(24px) scale(.75);opacity:0}}
 .hint #myHand .card.can{box-shadow:0 0 0 3px var(--gold),0 0 18px rgba(233,196,106,.55),0 6px 14px rgba(0,0,0,.35);transform:translateY(-4px)}
 .hint #myHand .card:not(.can):not(.empty){filter:brightness(.72)}
+.card.stacked{box-shadow:calc(var(--st)*3px) calc(var(--st)*3px) 0 #d9d2c2,calc(var(--st)*3px + 1px) calc(var(--st)*3px + 1px) 0 rgba(0,0,0,.35),0 6px 14px rgba(0,0,0,.35)}
+.card .stb{position:absolute;right:-6px;top:-8px;z-index:2;font:800 12px/1 Oxanium;font-style:normal;background:#2b1a55;color:#fff;border:1.5px solid #c49bff;border-radius:10px;padding:2px 6px}
+.hint #myHand .card.stk:not(.can){filter:none;box-shadow:0 0 0 3px #c49bff,0 6px 14px rgba(0,0,0,.35)}
+#myHand .card.stkTarget{box-shadow:0 0 0 4px #c49bff,0 0 22px #c49bff!important;transform:translateY(-6px)}
 .hand .card.pend{opacity:.25;transform:translateY(-14px)}
 .card .seal{position:absolute;inset:0;display:none;place-items:center;border-radius:inherit;background:rgba(70,30,110,.8);color:#fff;font:800 calc(var(--w)*.22)/1.2 "M PLUS Rounded 1c";text-align:center}
 .card.sealed .seal{display:grid}.card .seal b{display:block;font:800 calc(var(--w)*.26)/1 Oxanium}
@@ -157,6 +161,7 @@ input[type=range]{width:100%;height:28px;accent-color:var(--gold)}
  <p><b>目的</b>：自分の山札と手札を、相手より先に全部出し切ったら勝ち。</p>
  <p><b>出し方</b>：場札と<b>数字が1つ違い</b>の手札を出せます（例：7の上に6か8）。KとAのつながりは設定で変えられます。タップで出せる場所に自動で出し、ドラッグで出す場所を選べます。PCは数字キー1〜9でも出せます。</p>
  <p><b>補充</b>：出した手札の枠には、自動で山札から1枚補充されます。</p>
+ <p><b>重ね</b>：手札に同じ数字が2枚以上あるときは、ドラッグで片方の上に重ねられます（出せない札をタップしても重なります）。空いた枠には山札から補充。重ねた札は上から1枚ずつ出せます。設定でなしにもできます。</p>
  <p><b>スピード！</b>：どちらも出せる札がなくなると、自動で「スピード！」の合図とともに各自の山札から場を開きます。山札がない人の分は相手が出します。</p>
  <p><b>コンボ</b>：猶予時間内に続けて出すとコンボ。次の札が猶予内に出なければ確定し、使った場は一番上だけ残して下の札が消え、枚数に応じた技が相手に効きます。相手に割り込まれると途中のコンボは消えます（設定で変更可）。</p>
  <p><b>技</b>：凍結（相手が出せない）・押し付け（自分の山札を相手へ）・封印（相手の手札1枚を封じる）・焼却（自分の山札を減らす）。必要枚数と強さは設定で変えられます。</p>
@@ -190,7 +195,7 @@ const RULES=[
   ['t3','封印：必要コンボ数',2,30,1,'枚'],['v3','封印：相手の手札を封じる時間',.5,10,.5,'秒'],['t4','焼却：必要コンボ数',2,40,1,'枚'],['v4','焼却：自分の山札を消す枚数',1,10,1,'枚']]],
  ['CPU',[['cpuSpd','CPUの速さ',.2,4,.1,'倍']]]];
 const LOCAL=[['手応えと音（自分の画面だけ）',[['vol','音量',0,1,.05,''],['hitstop','ヒットストップの強さ',0,3,.1,'倍'],['shake','画面振動の強さ',0,3,.1,'倍'],['fx','エフェクトの量',0,2,.1,'倍']]]];
-const DEF={piles:2,deckMul:1,slots:4,stuckDelay:.8,idleFlip:10,comboWin:1.2,comboMin:2,t1:3,v1:1.2,t2:5,v2:2,t3:7,v3:3,t4:10,v4:3,cpuSpd:1,wrap:true,breakRule:'void',allTiers:true,
+const DEF={piles:2,deckMul:1,slots:4,stuckDelay:.8,idleFlip:10,comboWin:1.2,comboMin:2,t1:3,v1:1.2,t2:5,v2:2,t3:7,v3:3,t4:10,v4:3,cpuSpd:1,wrap:true,stack:true,breakRule:'void',allTiers:true,
  hitstop:1,shake:1,fx:1,vol:.5,hint:true,guide:true,mute:false,vib:true,name:''};
 let C={...DEF};try{Object.assign(C,JSON.parse(localStorage.getItem('speedcombo2')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('speedcombo2',JSON.stringify(C))}catch(e){}};
@@ -198,12 +203,12 @@ function applyLocal(){document.body.classList.toggle('hint',!!C.hint);if(master)
 const vib=ms=>{if(C.vib&&TOUCH&&navigator.vibrate)try{navigator.vibrate(ms)}catch(e){}};
 function buildSettings(){const grp=(g,rows,open)=>`<details ${open?'open':''}><summary>${g}</summary>`+rows.map(([k,l,mi,ma,st,u])=>`<div class="sl"><label for="s_${k}"><span>${l}</span><output id="o_${k}">${C[k]}${u}</output></label><input type="range" id="s_${k}" min="${mi}" max="${ma}" step="${st}" value="${C[k]}"></div>`).join('');
  $('#settings').innerHTML='<h2>見やすさ（自分の画面だけ）</h2><label class="chk"><input type="checkbox" id="c_hint">出せる札を光らせる</label><label class="chk"><input type="checkbox" id="c_guide">札に触れている間、出せる場所を矢印で案内する</label>'+
-  '<h2>ルール設定（部屋を作った人・CPU戦）</h2>'+RULES.map(([g,r],i)=>grp(g,r,i===0)+(i===1?`<label class="chk"><input type="checkbox" id="c_wrap">KとAをつなげる（K→A、A→K）</label>
+  '<h2>ルール設定（部屋を作った人・CPU戦）</h2>'+RULES.map(([g,r],i)=>grp(g,r,i===0)+(i===1?`<label class="chk"><input type="checkbox" id="c_wrap">KとAをつなげる（K→A、A→K）</label><label class="chk"><input type="checkbox" id="c_stack">重ねあり（手札の同じ数字を重ねて枠を空け、山札から補充）</label>
   <div class="note">相手が割り込んで出したとき、自分の途中のコンボは</div><div class="seg" id="segBreak"><button data-v="void">消える</button><button data-v="confirm">その場で確定</button></div>
   <label class="chk"><input type="checkbox" id="c_all">到達した技をすべて発動（オフで一番上の技だけ）</label>`:'')+'</details>').join('')+LOCAL.map(([g,r])=>grp(g,r,false)+'</details>').join('')+
   '<div class="btns"><button class="ghost" id="bReset">設定を初期値に戻す</button></div>';
  for(const[,rows]of[...RULES,...LOCAL])for(const[k,,,,,u]of rows)$('#s_'+k).oninput=e=>{C[k]=+e.target.value;$('#o_'+k).textContent=C[k]+u;save();applyLocal()};
- for(const k of['wrap','hint','guide']){const el=$('#c_'+k);el.checked=!!C[k];el.onchange=e=>{C[k]=e.target.checked;save();applyLocal()}}
+ for(const k of['wrap','stack','hint','guide']){const el=$('#c_'+k);el.checked=!!C[k];el.onchange=e=>{C[k]=e.target.checked;save();applyLocal()}}
  $('#c_all').checked=C.allTiers;$('#c_all').onchange=e=>{C.allTiers=e.target.checked;save()};
  const seg=()=>{for(const b of document.querySelectorAll('#segBreak button')){b.className=b.dataset.v===C.breakRule?'':'ghost';b.onclick=()=>{C.breakRule=b.dataset.v;save();seg()}}};seg();
  $('#bReset').onclick=()=>{C={...DEF};save();buildSettings();applyLocal()}}
@@ -239,17 +244,20 @@ const fits=(c,top,wrap)=>{if(!c||!top)return false;const d=Math.abs(c[1]-top[1])
 let G=null,dirty=false;const now=()=>performance.now(),rnd=(a,b)=>a+Math.random()*(b-a);
 function newGame(cfg){const R=cfg;const pl=s=>({deck:makeDeck(s,R.deckMul),hand:[],frozen:0,sealed:[],combo:{n:0,last:0,piles:[]}});
  G={cfg:R,names:G&&G.names||names,stats:[{plays:0,max:0,combos:0},{plays:0,max:0,combos:0}],start:0,paused:0,phase:'count',t0:now(),piles:Array.from({length:R.piles},()=>({top:null,count:0,under:[]})),P:[pl([1,2]),pl([0,3])],ev:[],evId:0,stuckSince:0,winner:-1,seq:0,total:R.deckMul*26};
- for(const p of G.P){for(let i=0;i<R.slots;i++)p.hand.push(p.deck.shift()||null);p.sealed=Array(R.slots).fill(0)}
+ for(const p of G.P){for(let i=0;i<R.slots;i++)p.hand.push(p.deck.shift()||null);p.sealed=Array(R.slots).fill(0);p.under=Array.from({length:R.slots},()=>[])}
  emitEv({t:'count'});dirty=true}
 function emitEv(e){e.id=++G.evId;e.at=now();G.ev.push(e);if(G.ev.length>30)G.ev.shift()}
+const stackPairs=(pi)=>{const p=G.P[pi],T=now(),out=[];if(!G.cfg.stack)return out;for(let a=0;a<p.hand.length;a++)for(let b=0;b<p.hand.length;b++){if(a===b)continue;const x=p.hand[a],y=p.hand[b];if(x&&y&&x[1]===y[1]&&p.sealed[a]<=T&&p.sealed[b]<=T)out.push([a,b])}return out};
+function tryStack(pi,from,to){if(!G||G.phase!=='play'||!G.cfg.stack)return false;const p=G.P[pi],T=now(),x=p.hand[from],y=p.hand[to];if(from===to||!x||!y||x[1]!==y[1]||p.frozen>T||p.sealed[from]>T||p.sealed[to]>T)return false;
+ p.under[to].push(y,...p.under[from]);p.hand[to]=x;p.under[from]=[];p.hand[from]=p.deck.shift()||null;emitEv({t:'stack',p:pi,from,to,n:p.under[to].length+1});G.stuckSince=0;dirty=true;return true}
 function anyMove(pi){const p=G.P[pi],T=now();for(let s=0;s<p.hand.length;s++){const c=p.hand[s];if(!c||p.sealed[s]>T)continue;for(const pl of G.piles)if(fits(c,pl.top,G.cfg.wrap))return true}return false}
 function flip(){for(let i=0;i<G.piles.length;i++){let c=null;for(const who of[i%2,1-i%2]){const p=G.P[who];if(p.deck.length){c=p.deck.shift();break}}
-  if(!c)for(const who of[i%2,1-i%2]){const p=G.P[who];const s=p.hand.findIndex(x=>x);if(s>=0){c=p.hand[s];p.hand[s]=null;break}}
+  if(!c)for(const who of[i%2,1-i%2]){const p=G.P[who];const s=p.hand.findIndex(x=>x);if(s>=0){c=p.hand[s];p.hand[s]=p.under[s].pop()||null;break}}
   if(c){const pl=G.piles[i];if(pl.top)pl.under.push(pl.top);if(pl.under.length>2)pl.under.shift();pl.top=c;pl.count++}}
  emitEv({t:'flip',first:!G.flips});G.flips=(G.flips||0)+1;checkWin();dirty=true}
 function tryPlay(pi,slot,pile){if(!G||G.phase!=='play')return false;const p=G.P[pi],T=now(),c=p.hand[slot];if(!c)return false;if(p.frozen>T||p.sealed[slot]>T)return false;
  if(pile==null||pile<0){pile=G.piles.findIndex(pl=>fits(c,pl.top,G.cfg.wrap));if(pile<0)return false}else if(!fits(c,G.piles[pile]?.top,G.cfg.wrap))return false;
- const pl=G.piles[pile];if(pl.top)pl.under.push(pl.top);if(pl.under.length>2)pl.under.shift();pl.top=c;pl.count++;p.hand[slot]=p.deck.shift()||null;
+ const pl=G.piles[pile];if(pl.top)pl.under.push(pl.top);if(pl.under.length>2)pl.under.shift();pl.top=c;pl.count++;p.hand[slot]=p.under[slot].pop()||p.deck.shift()||null;
  const cb=p.combo;if(cb.n>0&&T-cb.last<=G.cfg.comboWin*1000)cb.n++;else{cb.n=1;cb.piles=[]}cb.last=T;if(!cb.piles.includes(pile))cb.piles.push(pile);
  const o=G.P[1-pi];if(o.combo.n>0){if(G.cfg.breakRule==='confirm')confirmCombo(1-pi);else{if(o.combo.n>=G.cfg.comboMin)emitEv({t:'break',p:1-pi,n:o.combo.n});o.combo.n=0;o.combo.piles=[]}}
  const st=G.stats[pi];st.plays++;st.max=Math.max(st.max,cb.n);emitEv({t:'play',p:pi,pile,slot,n:cb.n,c});G.stuckSince=0;checkWin();dirty=true;return true}
@@ -262,21 +270,21 @@ function confirmCombo(pi){const p=G.P[pi],o=G.P[1-pi],n=p.combo.n,T=now();const 
   if(k==='burn'){let m=0;for(let i=0;i<v&&p.deck.length;i++){p.deck.pop();m++}if(m)fx.push(`山札${m}枚を焼却`)}}
  let cleared=0;for(const i of used){const pl=G.piles[i];if(pl&&pl.count>1){cleared+=pl.count-1;pl.count=1;pl.under=[]}}
  G.stats[pi].combos++;emitEv({t:'confirm',p:pi,n,fx,piles:used,cleared});checkWin();dirty=true}
-function checkWin(){for(let i=0;i<2;i++){const p=G.P[i];if(!p.deck.length&&p.hand.every(c=>!c)){G.phase='over';G.winner=i;G.time=now()-G.start;emitEv({t:'over',w:i});dirty=true;return}}}
+function checkWin(){for(let i=0;i<2;i++){const p=G.P[i];if(!p.deck.length&&p.hand.every(c=>!c)&&p.under.every(u=>!u.length)){G.phase='over';G.winner=i;G.time=now()-G.start;emitEv({t:'over',w:i});dirty=true;return}}}
 let cpuNext=0;
 function hostTick(){if(!G)return;const T=now();
  if(G.paused)return;if(G.phase==='count'){if(T-G.t0>2400){G.phase='play';G.start=T;flip()}}
  else if(G.phase==='play'){for(let i=0;i<2;i++){const cb=G.P[i].combo;if(cb.n>0&&T-cb.last>G.cfg.comboWin*1000){confirmCombo(i);if(G.phase!=='play')break}}
   if(G.phase==='play'){const stuck=!anyMove(0)&&!anyMove(1);if(stuck){if(!G.stuckSince){G.stuckSince=T;emitEv({t:'stuck'});dirty=true}else if(T-G.stuckSince>G.cfg.stuckDelay*1000){G.stuckSince=0;for(let i=0;i<2;i++)if(G.P[i].combo.n>0&&G.phase==='play')confirmCombo(i);if(G.phase==='play')flip()}}else if(G.stuckSince){G.stuckSince=0;dirty=true}
    const lastAt=G.ev.length?G.ev[G.ev.length-1].at:T;if(G.phase==='play'&&T-lastAt>G.cfg.idleFlip*1000){emitEv({t:'idle'});flip()}}
-  if(mode==='cpu'&&G.phase==='play'&&T>=cpuNext){const p=G.P[1];let done=false;if(p.frozen<=T)for(let s=0;s<p.hand.length&&!done;s++){if(p.hand[s]&&p.sealed[s]<=T&&tryPlay(1,s,-1))done=true}
+  if(mode==='cpu'&&G.phase==='play'&&T>=cpuNext){const p=G.P[1];let done=false;if(p.frozen<=T)for(let s=0;s<p.hand.length&&!done;s++){if(p.hand[s]&&p.sealed[s]<=T&&tryPlay(1,s,-1))done=true}if(!done&&p.frozen<=T&&p.deck.length){const sp=stackPairs(1);if(sp.length)done=tryStack(1,sp[0][0],sp[0][1])}
    cpuNext=T+(done?rnd(280,900):rnd(150,400))/C.cpuSpd}}
  if(dirty){dirty=false;publish()}}
 function snapshot(){const T=now();const lastAt=G.ev.length?G.ev[G.ev.length-1].at:T;
- return{phase:G.phase,total:G.total,cfg:{piles:G.cfg.piles,slots:G.cfg.slots,comboWin:G.cfg.comboWin,comboMin:G.cfg.comboMin,wrap:G.cfg.wrap,stuckDelay:G.cfg.stuckDelay,idleFlip:G.cfg.idleFlip},
+ return{phase:G.phase,total:G.total,cfg:{piles:G.cfg.piles,slots:G.cfg.slots,comboWin:G.cfg.comboWin,comboMin:G.cfg.comboMin,wrap:G.cfg.wrap,stack:!!G.cfg.stack,stuckDelay:G.cfg.stuckDelay,idleFlip:G.cfg.idleFlip},
  piles:G.piles.map(p=>({top:p.top,count:p.count})),stuck:G.stuckSince?Math.max(0,G.cfg.stuckDelay*1000-(T-G.stuckSince)):0,count:G.phase==='count'?Math.max(0,2400-(T-G.t0)):0,
  idle:Math.max(0,G.cfg.idleFlip*1000-(T-lastAt)),
- P:G.P.map(p=>({deck:p.deck.length,hand:p.hand,frozen:Math.max(0,p.frozen-T),frozenMax:G.cfg.v1*1000,sealed:p.sealed.map(s=>Math.max(0,s-T)),combo:p.combo.n,comboRem:p.combo.n?Math.max(0,G.cfg.comboWin*1000-(T-p.combo.last)):0})),
+ P:G.P.map(p=>({deck:p.deck.length,hand:p.hand,st:p.under.map(u=>u.length),frozen:Math.max(0,p.frozen-T),frozenMax:G.cfg.v1*1000,sealed:p.sealed.map(s=>Math.max(0,s-T)),combo:p.combo.n,comboRem:p.combo.n?Math.max(0,G.cfg.comboWin*1000-(T-p.combo.last)):0})),
  ev:G.ev.map(e=>({...e,at:undefined})),winner:G.winner,seq:++G.seq,names:G.names,stats:G.stats,time:G.phase==='over'?G.time:0,paused:!!G.paused}}
 let names=['あなた','CPU'];
 function pauseGame(on){if(!G||mode!=='cpu')return;if(on&&!G.paused){G.paused=now()}else if(!on&&G.paused){const d=now()-G.paused;G.paused=0;G.t0+=d;G.start+=d;if(G.stuckSince)G.stuckSince+=d;cpuNext+=d;
@@ -302,7 +310,7 @@ function makeNet(code,host,onMsg,onOpen,onClose){
 function startCpu(){mode='cpu';me=0;names=[C.name||'あなた','CPU'];G=null;newGame({...C});enterGame()}
 function host(){const code=genCode();mode='host';me=0;$('#mainBtns').hidden=true;$('#hostBox').hidden=false;$('#codeOut').textContent=code;
  $('#bCopy').onclick=()=>{const u=location.origin+location.pathname+'?room='+code;navigator.clipboard&&navigator.clipboard.writeText(u).then(()=>$('#bCopy').textContent='コピーしました',()=>$('#bCopy').textContent=u)};
- net=makeNet(code,true,m=>{if(m.k==='act'&&G&&m.a.t==='play')tryPlay(1,m.a.slot,m.a.pile);else if(m.k==='again'&&G&&G.phase==='over'){want[1]=true;tryRematch()}else if(m.k==='name'){names[1]=String(m.v||'相手').slice(0,10);if(G){G.names=names;dirty=true}}else common(m)},
+ net=makeNet(code,true,m=>{if(m.k==='act'&&G&&m.a.t==='play')tryPlay(1,m.a.slot,m.a.pile);else if(m.k==='act'&&G&&m.a.t==='stack')tryStack(1,m.a.from,m.a.to);else if(m.k==='again'&&G&&G.phase==='over'){want[1]=true;tryRematch()}else if(m.k==='name'){names[1]=String(m.v||'相手').slice(0,10);if(G){G.names=names;dirty=true}}else common(m)},
   ()=>{names=[C.name||'ホスト','相手'];G=null;newGame({...C});enterGame();logMsg('相手が入りました');pingLoop()},()=>{logMsg('相手との接続が切れました');if(G&&G.phase!=='over'){G.phase='over';G.winner=-2;emitEv({t:'over',w:-2});dirty=true}})}
 function join(code){code=(code||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(code.length!==4){logMsg('4文字のコードを入れてください');return}
  mode='guest';me=1;logMsg('接続中… '+code);$('#bJoin').disabled=true;
@@ -345,7 +353,7 @@ let S=null,Sat=0,lastEv=0;const pend={};
 function onState(s,at){const first=!S;if(S&&S.P[me]&&s.P[me])s.P[me].hand.forEach((c,i)=>{const o=S.P[me].hand[i];if((o?o[0]:0)!==(c?c[0]:0))delete pend[i]});
  S=s;Sat=at;if(first||lastEv>(s.ev.at(-1)?.id||0))lastEv=s.ev.length?s.ev[0].id-1:0;
  for(const e of s.ev)if(e.id>lastEv){lastEv=e.id;handleEv(e)}for(const k in pend)if(performance.now()-pend[k]>600)delete pend[k];render()}
-function cardHTML(c,extra=''){if(!c)return`<div class="card empty ${extra}"></div>`;const red=c[2]===1||c[2]===2;return`<div class="card ${red?'red':''} ${extra}" data-u="${c[0]}"><span class="r">${RANK[c[1]-1]}</span><span class="s">${SUIT[c[2]]}</span><span class="big">${SUIT[c[2]]}</span><div class="seal">封印<b></b></div></div>`}
+function cardHTML(c,extra='',st=0){if(!c)return`<div class="card empty ${extra}"></div>`;const red=c[2]===1||c[2]===2;return`<div class="card ${red?'red':''} ${st?'stacked':''} ${extra}" data-u="${c[0]}" style="--st:${Math.min(st,3)}">${st?`<em class="stb">×${st+1}</em>`:''}<span class="r">${RANK[c[1]-1]}</span><span class="s">${SUIT[c[2]]}</span><span class="big">${SUIT[c[2]]}</span><div class="seal">封印<b></b></div></div>`}
 function layout(){const cfg=S?S.cfg:{piles:C.piles,slots:C.slots};const W=innerWidth,H=innerHeight,land=W>H;
  const slots=cfg.slots,np=cfg.piles;const plw=land?Math.min(200,Math.max(150,W*.2)):0;
  const handW=land?W-2*plw-60:W-30;let cw=Math.min((handW-8*(slots-1))/slots,(land?H*.22:H*.13)/1.4,120);
@@ -357,19 +365,20 @@ function layout(){const cfg=S?S.cfg:{piles:C.piles,slots:C.slots};const W=innerW
  $('#piles').style.maxWidth=(cols*pw+(cols-1)*14+6)+'px'}
 addEventListener('resize',()=>{layout();render();checkRot()});
 function rem(ms){return Math.max(0,ms-(performance.now()-Sat))}
+const stackable=(i,p)=>{if(!S.cfg.stack)return false;const c=p.hand[i];if(!c||rem(p.sealed[i])>0)return false;return p.hand.some((d,j)=>j!==i&&d&&d[1]===c[1]&&rem(p.sealed[j])<=0)};
 const playable=(c,i,p)=>c&&rem(p.sealed[i])<=0&&S.piles.some(x=>fits(c,x.top,S.cfg.wrap));
 function renderHand(){if(!S)return;const p=S.P[me],T=performance.now(),el=$('#myHand');
  if(el.children.length!==p.hand.length)el.innerHTML=p.hand.map(()=>'<div class="slotw"></div>').join('');
- p.hand.forEach((c,i)=>{const w=el.children[i];const sealed=!!c&&rem(p.sealed[i])>0,can=playable(c,i,p),pd=pend[i]&&T-pend[i]<600;
-  const key=(c?c[0]:'x')+'|'+sealed+'|'+can+'|'+!!pd;if(w.dataset.k===key)return;const isNew=w.dataset.u!==String(c?c[0]:'x');w.dataset.k=key;w.dataset.u=c?c[0]:'x';
-  w.innerHTML=cardHTML(c,(sealed?'sealed ':'')+(can?'can ':'')+(pd?'pend ':'')+(isNew&&c?'deal':''));w.firstElementChild.dataset.slot=i})}
+ const st=p.st||[];p.hand.forEach((c,i)=>{const w=el.children[i];const sealed=!!c&&rem(p.sealed[i])>0,can=playable(c,i,p),pd=pend[i]&&T-pend[i]<600,sk=stackable(i,p);
+  const key=(c?c[0]:'x')+'|'+sealed+'|'+can+'|'+!!pd+'|'+(st[i]||0)+'|'+sk;if(w.dataset.k===key)return;const isNew=w.dataset.u!==String(c?c[0]:'x');w.dataset.k=key;w.dataset.u=c?c[0]:'x';
+  w.innerHTML=cardHTML(c,(sealed?'sealed ':'')+(can?'can ':'')+(sk?'stk ':'')+(pd?'pend ':'')+(isNew&&c?'deal':''),st[i]||0);w.firstElementChild.dataset.slot=i})}
 const shown={me:null,op:null};
 function setLeft(id,v){const el=$(id);if(el.textContent!==String(v)){el.textContent=v;el.classList.remove('tick');void el.offsetWidth;el.classList.add('tick')}}
-function render(){if(!S)return;layout();if(S.names){$('#meName').textContent=S.names[me]||'あなた';$('#oppName').textContent=S.names[1-me]||'相手'}const o=S.P[1-me],m=S.P[me];const cnt=p=>p.deck+p.hand.filter(Boolean).length;
+function render(){if(!S)return;layout();if(S.names){$('#meName').textContent=S.names[me]||'あなた';$('#oppName').textContent=S.names[1-me]||'相手'}const o=S.P[1-me],m=S.P[me];const cnt=p=>p.deck+p.hand.filter(Boolean).length+(p.st||[]).reduce((a,b)=>a+b,0);
  const ml=cnt(m),ol=cnt(o),tot=Math.max(S.total||26,ml,ol);
- setLeft('#meLeft',ml);setLeft('#opLeft',ol);$('#myDeck').textContent=m.deck;$('#opDeck').textContent=o.deck;$('#myHandN').textContent=m.hand.filter(Boolean).length;$('#opHandN').textContent=o.hand.filter(Boolean).length;
+ setLeft('#meLeft',ml);setLeft('#opLeft',ol);$('#myDeck').textContent=m.deck;$('#opDeck').textContent=o.deck;$('#myHandN').textContent=m.hand.filter(Boolean).length+(m.st||[]).reduce((a,b)=>a+b,0);$('#opHandN').textContent=o.hand.filter(Boolean).length+(o.st||[]).reduce((a,b)=>a+b,0);
  $('#meBar').style.width=Math.min(100,ml/tot*100)+'%';$('#opBar').style.width=Math.min(100,ol/tot*100)+'%';$('#mePlate').classList.toggle('low',ml<=5);$('#opPlate').classList.toggle('low',ol<=5);
- const oh=$('#oppHand');const ok=o.hand.map((c,i)=>(c?c[0]:'x')+(rem(o.sealed[i])>0?'s':'')).join(',');if(oh.dataset.k!==ok){oh.dataset.k=ok;oh.innerHTML=o.hand.map((c,i)=>cardHTML(c,rem(o.sealed[i])>0?'sealed':'')).join('')}
+ const oh=$('#oppHand');const ok=o.hand.map((c,i)=>(c?c[0]:'x')+(rem(o.sealed[i])>0?'s':'')+((o.st||[])[i]||0)).join(',');if(oh.dataset.k!==ok){oh.dataset.k=ok;oh.innerHTML=o.hand.map((c,i)=>cardHTML(c,rem(o.sealed[i])>0?'sealed':'',(o.st||[])[i]||0)).join('')}
  renderHand();
  const pe=$('#piles');if(pe.children.length!==S.piles.length)pe.innerHTML=S.piles.map((_,i)=>`<div class="pile" data-p="${i}"><div class="arrow">▼</div><div class="stack s2"></div><div class="stack"></div><div class="top"></div><div class="cnt"></div></div>`).join('');
  S.piles.forEach((p,i)=>{const w=pe.children[i],tk=p.top?String(p.top[0]):'x';w.querySelector('.stack.s2').style.display=p.count>2?'':'none';w.querySelector('.stack:not(.s2)').style.display=p.count>1?'':'none';
@@ -398,6 +407,7 @@ function hud(){requestAnimationFrame(hud);if(!S)return;const m=S.P[me],o=S.P[1-m
  // hand message
  const hm=$('#handMsg');let msg='',cls='';
  if(S.phase==='play'){if(rem(m.frozen)>0){msg=`凍結中 ― あと${(rem(m.frozen)/1000).toFixed(1)}秒出せません`;cls='frz'}
+  else if(!m.hand.some((c,i)=>playable(c,i,m))&&m.hand.some((c,i)=>stackable(i,m))){msg='同じ数字を重ねられます（ドラッグで重ねる／タップでも可）';cls='frz'}
   else if(!m.hand.some((c,i)=>playable(c,i,m))&&!(S.stuck&&rem(S.stuck)>0)){msg=o.hand.some((c,i)=>playable(c,i,o))?'出せる札がありません（相手は出せます）':'出せる札がありません';cls='none'}}
  hm.hidden=!msg;if(msg){hm.textContent=msg;hm.className=cls}
  // count
@@ -415,11 +425,15 @@ $('#myHand').addEventListener('pointerdown',e=>{const c=e.target.closest('.card'
  const slot=+c.dataset.slot;drag={slot,el:c,x:e.clientX,y:e.clientY,moved:false,ghost:null,id:e.pointerId};try{c.setPointerCapture(e.pointerId)}catch(_){}showTargets(slot)});
 addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
  if(!drag.moved&&Math.hypot(dx,dy)>12){drag.moved=true;const g=drag.el.cloneNode(true);g.style.cssText=`position:fixed;z-index:40;pointer-events:none;left:0;top:0;--w:var(--cw);transform:translate(${e.clientX}px,${e.clientY}px) translate(-50%,-50%) rotate(-4deg) scale(1.05)`;document.body.append(g);drag.ghost=g;drag.el.style.opacity=.3}
- if(drag.moved){drag.ghost.style.transform=`translate(${e.clientX}px,${e.clientY}px) translate(-50%,-50%) rotate(-4deg) scale(1.05)`;const t=pileAt(e.clientX,e.clientY);for(const p of document.querySelectorAll('.pile'))p.classList.toggle('hover',p===t)}});
+ if(drag.moved){drag.ghost.style.transform=`translate(${e.clientX}px,${e.clientY}px) translate(-50%,-50%) rotate(-4deg) scale(1.05)`;const hc=handAt(e.clientX,e.clientY,drag.slot);for(const c of document.querySelectorAll('#myHand .card'))c.classList.toggle('stkTarget',hc!=null&&+c.dataset.slot===hc);const t=hc!=null?null:pileAt(e.clientX,e.clientY);for(const p of document.querySelectorAll('.pile'))p.classList.toggle('hover',p===t)}});
+function handAt(x,y,from){if(!S||!S.cfg.stack)return null;const p=S.P[me];for(const c of document.querySelectorAll('#myHand .card:not(.empty)')){const i=+c.dataset.slot;if(i===from)continue;const r=c.getBoundingClientRect();
+ if(x>=r.left-6&&x<=r.right+6&&y>=r.top-6&&y<=r.bottom+6&&p.hand[i]&&p.hand[from]&&p.hand[i][1]===p.hand[from][1])return i}return null}
+function tapCard(slot){if(!S)return act(slot,-1);const p=S.P[me],c=p.hand[slot];if(c&&!playable(c,slot,p)&&stackable(slot,p)){const j=p.hand.findIndex((d,k)=>k!==slot&&d&&d[1]===c[1]&&rem(p.sealed[k])<=0);if(j>=0)return stack(slot,j)}act(slot,-1)}
+function stack(from,to){audioInit();if(mode==='guest'){net&&net.send({k:'act',a:{t:'stack',from,to}});return}if(G&&!tryStack(0,from,to)){SE.bad();jolt(from)}}
 function pileAt(x,y){let best=null,bd=1e9;for(const p of document.querySelectorAll('.pile')){const r=p.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,d=Math.hypot(x-cx,y-cy);if(d<Math.max(r.width,r.height)*1.1&&d<bd){bd=d;best=p}}return best}
 const endDrag=e=>{if(!drag||e.pointerId!==drag.id)return;const d=drag;drag=null;for(const p of document.querySelectorAll('.pile'))p.classList.remove('hover');
  if(d.ghost)d.ghost.remove();d.el.style.opacity='';if(e.pointerType!=='mouse')showTargets(null);if(e.type==='pointercancel')return;
- if(d.moved){const t=pileAt(e.clientX,e.clientY);if(t)act(d.slot,+t.dataset.p)}else act(d.slot,-1);if(e.pointerType==='mouse')setTimeout(()=>{const h=document.querySelector('#myHand .card:hover');showTargets(h&&!h.classList.contains('empty')?+h.dataset.slot:null)},30)};
+ for(const c of document.querySelectorAll('.stkTarget'))c.classList.remove('stkTarget');if(d.moved){const hc=handAt(e.clientX,e.clientY,d.slot);if(hc!=null)stack(d.slot,hc);else{const t=pileAt(e.clientX,e.clientY);if(t)act(d.slot,+t.dataset.p)}}else tapCard(d.slot);if(e.pointerType==='mouse')setTimeout(()=>{const h=document.querySelector('#myHand .card:hover');showTargets(h&&!h.classList.contains('empty')?+h.dataset.slot:null)},30)};
 addEventListener('pointerup',endDrag);addEventListener('pointercancel',endDrag);
 addEventListener('keydown',e=>{const k=+e.key;if(k>=1&&k<=9&&S&&k<=S.P[me].hand.length)act(k-1,-1)});
 function jolt(slot){const w=$('#myHand').children[slot];if(!w)return;w.animate([{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'none'}],{duration:160})}
@@ -444,6 +458,7 @@ let logT=0;function logMsg(m){const l=$('#log');l.textContent=m;l.title=m;l.hidd
 function handleEv(e){const mine=e.p===me,col=mine?'#ffb347':'#46d3e0';
  if(e.t==='go'){}
  else if(e.t==='stuck'){SE.stuck()}
+ else if(e.t==='stack'){render();if(mine){nz(.12,.08,1200,600,'bandpass',0,1);osc(220,180,.08,'sine',.05)}const w=$(mine?'#myHand':'#oppHand').children[e.to];if(w){const[x,y]=center(w);burst(x,y,'#c49bff',10,160,.5,3)}}
  else if(e.t==='idle'){logMsg('しばらく誰も出さなかったので場を開きました')}
  else if(e.t==='flip'){SE.flip();if(e.first){SE.go();big('スピード！','','#e9c46a')}else big('スピード！','場を開きます','#e9c46a',true);render();for(const p of document.querySelectorAll('.pile')){const[x,y]=center(p);burst(x,y,'#e9c46a',8,160,.45,3)}}
  else if(e.t==='play'){render();const pe=document.querySelectorAll('.pile')[e.pile];if(!pe)return;const[x,y]=center(pe);const n=e.n||1;
