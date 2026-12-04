@@ -159,7 +159,7 @@ input[type=range]{width:100%;height:28px;accent-color:var(--gold)}
  <button class="ghost" id="mFull">全画面にする</button><button class="ghost" id="mRestart">最初からやり直す</button><button class="ghost" id="mTitle">タイトルに戻る</button></div></div></div>
 <div class="ov" id="rules" hidden><div class="sheet rules"><h2 style="margin-top:0">ルール</h2>
  <p><b>目的</b>：自分の山札と手札を、相手より先に全部出し切ったら勝ち。</p>
- <p><b>出し方</b>：場札と<b>数字が1つ違い</b>の手札を出せます（例：7の上に6か8）。KとAのつながりは設定で変えられます。タップで出せる場所に自動で出し、ドラッグで出す場所を選べます。PCは数字キー1〜9でも出せます。</p>
+ <p><b>出し方</b>：場札と<b>数字が1つ違い</b>の手札を出せます（例：7の上に6か8）。KとAのつながりは設定で変えられます。タップで出せる場所に自動で出し、<b>場の方向へサッとスワイプすると、その場へ投げて出せます</b>（ドラッグで置くこともできます）。PCは数字キー1〜9でも出せます。</p>
  <p><b>補充</b>：出した手札の枠には、自動で山札から1枚補充されます。</p>
  <p><b>重ね</b>：手札に同じ数字が2枚以上あるときは、ドラッグで片方の上に重ねられます（出せない札をタップしても重なります）。空いた枠には山札から補充。重ねた札は上から1枚ずつ出せます。設定でなしにもできます。</p>
  <p><b>スピード！</b>：どちらも出せる札がなくなると、自動で「スピード！」の合図とともに各自の山札から場を開きます。山札がない人の分は相手が出します。</p>
@@ -194,21 +194,21 @@ const RULES=[
  ['コンボの技（枚数と強さ）',[['t1','凍結：必要コンボ数',2,30,1,'枚'],['v1','凍結：相手が出せない時間',.2,6,.1,'秒'],['t2','押し付け：必要コンボ数',2,30,1,'枚'],['v2','押し付け：相手に送る枚数',1,10,1,'枚'],
   ['t3','封印：必要コンボ数',2,30,1,'枚'],['v3','封印：相手の手札を封じる時間',.5,10,.5,'秒'],['t4','焼却：必要コンボ数',2,40,1,'枚'],['v4','焼却：自分の山札を消す枚数',1,10,1,'枚']]],
  ['CPU',[['cpuSpd','CPUの速さ',.2,4,.1,'倍']]]];
-const LOCAL=[['手応えと音（自分の画面だけ）',[['vol','音量',0,1,.05,''],['hitstop','ヒットストップの強さ',0,3,.1,'倍'],['shake','画面振動の強さ',0,3,.1,'倍'],['fx','エフェクトの量',0,2,.1,'倍']]]];
+const LOCAL=[['スワイプで投げる（自分の画面だけ）',[['flickSpd','投げと判定するスワイプの速さ',200,2500,50,'px/秒'],['flickDist','投げと判定するスワイプの長さ',10,120,2,'px'],['flickAng','方向のずれの許容',10,90,5,'°'],['throwMs','カードが飛んでいく時間',0,300,10,'ms']]],['手応えと音（自分の画面だけ）',[['vol','音量',0,1,.05,''],['hitstop','ヒットストップの強さ',0,3,.1,'倍'],['shake','画面振動の強さ',0,3,.1,'倍'],['fx','エフェクトの量',0,2,.1,'倍']]]];
 const DEF={piles:2,deckMul:1,slots:4,stuckDelay:.8,idleFlip:10,comboWin:1.2,comboMin:2,t1:3,v1:1.2,t2:5,v2:2,t3:7,v3:3,t4:10,v4:3,cpuSpd:1,wrap:true,stack:true,breakRule:'void',allTiers:true,
- hitstop:1,shake:1,fx:1,vol:.5,hint:true,guide:true,mute:false,vib:true,name:''};
+ hitstop:1,shake:1,fx:1,vol:.5,hint:true,guide:true,flick:true,flickSpd:650,flickDist:34,flickAng:40,throwMs:90,mute:false,vib:true,name:''};
 let C={...DEF};try{Object.assign(C,JSON.parse(localStorage.getItem('speedcombo2')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('speedcombo2',JSON.stringify(C))}catch(e){}};
 function applyLocal(){document.body.classList.toggle('hint',!!C.hint);if(master)master.gain.value=C.mute?0:C.vol*.5;$('#muteBtn').textContent=C.mute?'消音中':'音';$('#mSound').textContent='音：'+(C.mute?'オフ':'オン');$('#mVib').textContent='振動：'+(C.vib?'オン':'オフ')}
 const vib=ms=>{if(C.vib&&TOUCH&&navigator.vibrate)try{navigator.vibrate(ms)}catch(e){}};
 function buildSettings(){const grp=(g,rows,open)=>`<details ${open?'open':''}><summary>${g}</summary>`+rows.map(([k,l,mi,ma,st,u])=>`<div class="sl"><label for="s_${k}"><span>${l}</span><output id="o_${k}">${C[k]}${u}</output></label><input type="range" id="s_${k}" min="${mi}" max="${ma}" step="${st}" value="${C[k]}"></div>`).join('');
- $('#settings').innerHTML='<h2>見やすさ（自分の画面だけ）</h2><label class="chk"><input type="checkbox" id="c_hint">出せる札を光らせる</label><label class="chk"><input type="checkbox" id="c_guide">札に触れている間、出せる場所を矢印で案内する</label>'+
+ $('#settings').innerHTML='<h2>見やすさ（自分の画面だけ）</h2><label class="chk"><input type="checkbox" id="c_hint">出せる札を光らせる</label><label class="chk"><input type="checkbox" id="c_flick">場の方向へスワイプするだけで投げて出す</label><label class="chk"><input type="checkbox" id="c_guide">札に触れている間、出せる場所を矢印で案内する</label>'+
   '<h2>ルール設定（部屋を作った人・CPU戦）</h2>'+RULES.map(([g,r],i)=>grp(g,r,i===0)+(i===1?`<label class="chk"><input type="checkbox" id="c_wrap">KとAをつなげる（K→A、A→K）</label><label class="chk"><input type="checkbox" id="c_stack">重ねあり（手札の同じ数字を重ねて枠を空け、山札から補充）</label>
   <div class="note">相手が割り込んで出したとき、自分の途中のコンボは</div><div class="seg" id="segBreak"><button data-v="void">消える</button><button data-v="confirm">その場で確定</button></div>
   <label class="chk"><input type="checkbox" id="c_all">到達した技をすべて発動（オフで一番上の技だけ）</label>`:'')+'</details>').join('')+LOCAL.map(([g,r])=>grp(g,r,false)+'</details>').join('')+
   '<div class="btns"><button class="ghost" id="bReset">設定を初期値に戻す</button></div>';
  for(const[,rows]of[...RULES,...LOCAL])for(const[k,,,,,u]of rows)$('#s_'+k).oninput=e=>{C[k]=+e.target.value;$('#o_'+k).textContent=C[k]+u;save();applyLocal()};
- for(const k of['wrap','stack','hint','guide']){const el=$('#c_'+k);el.checked=!!C[k];el.onchange=e=>{C[k]=e.target.checked;save();applyLocal()}}
+ for(const k of['wrap','stack','hint','guide','flick']){const el=$('#c_'+k);el.checked=!!C[k];el.onchange=e=>{C[k]=e.target.checked;save();applyLocal()}}
  $('#c_all').checked=C.allTiers;$('#c_all').onchange=e=>{C.allTiers=e.target.checked;save()};
  const seg=()=>{for(const b of document.querySelectorAll('#segBreak button')){b.className=b.dataset.v===C.breakRule?'':'ghost';b.onclick=()=>{C.breakRule=b.dataset.v;save();seg()}}};seg();
  $('#bReset').onclick=()=>{C={...DEF};save();buildSettings();applyLocal()}}
@@ -422,18 +422,32 @@ function showTargets(slot){const piles=document.querySelectorAll('.pile');for(co
 $('#myHand').addEventListener('pointerover',e=>{if(e.pointerType!=='mouse'||drag)return;const c=e.target.closest('.card');showTargets(c&&!c.classList.contains('empty')?+c.dataset.slot:null)});
 $('#myHand').addEventListener('pointerleave',e=>{if(!drag)showTargets(null)});
 $('#myHand').addEventListener('pointerdown',e=>{const c=e.target.closest('.card');if(!c||c.classList.contains('empty'))return;e.preventDefault();audioInit();
- const slot=+c.dataset.slot;drag={slot,el:c,x:e.clientX,y:e.clientY,moved:false,ghost:null,id:e.pointerId};try{c.setPointerCapture(e.pointerId)}catch(_){}showTargets(slot)});
-addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+ const slot=+c.dataset.slot;drag={slot,el:c,x:e.clientX,y:e.clientY,moved:false,ghost:null,id:e.pointerId,hist:[{x:e.clientX,y:e.clientY,t:performance.now()}]};try{c.setPointerCapture(e.pointerId)}catch(_){}showTargets(slot)});
+addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;const now_=performance.now();drag.hist.push({x:e.clientX,y:e.clientY,t:now_});while(drag.hist.length>2&&now_-drag.hist[0].t>90)drag.hist.shift();
  if(!drag.moved&&Math.hypot(dx,dy)>12){drag.moved=true;const g=drag.el.cloneNode(true);g.style.cssText=`position:fixed;z-index:40;pointer-events:none;left:0;top:0;--w:var(--cw);transform:translate(${e.clientX}px,${e.clientY}px) translate(-50%,-50%) rotate(-4deg) scale(1.05)`;document.body.append(g);drag.ghost=g;drag.el.style.opacity=.3}
- if(drag.moved){drag.ghost.style.transform=`translate(${e.clientX}px,${e.clientY}px) translate(-50%,-50%) rotate(-4deg) scale(1.05)`;const hc=handAt(e.clientX,e.clientY,drag.slot);for(const c of document.querySelectorAll('#myHand .card'))c.classList.toggle('stkTarget',hc!=null&&+c.dataset.slot===hc);const t=hc!=null?null:pileAt(e.clientX,e.clientY);for(const p of document.querySelectorAll('.pile'))p.classList.toggle('hover',p===t)}});
+ if(drag.moved){drag.ghost.style.transform=`translate(${e.clientX}px,${e.clientY}px) translate(-50%,-50%) rotate(-4deg) scale(1.05)`;const hc=handAt(e.clientX,e.clientY,drag.slot);for(const c of document.querySelectorAll('#myHand .card'))c.classList.toggle('stkTarget',hc!=null&&+c.dataset.slot===hc);let t=hc!=null?null:pileAt(e.clientX,e.clientY);
+  if(!t&&hc==null&&C.flick){const v=vel(drag);t=flickPile(e.clientX,e.clientY,Math.hypot(v[0],v[1])>150?v:[dx,dy],drag.slot);
+   if(Math.hypot(dx,dy)>=C.flickDist&&Math.hypot(v[0],v[1])>=C.flickSpd&&t){const d=drag;drag=null;throwTo(d,+t.dataset.p,e.clientX,e.clientY);return}}
+  for(const p of document.querySelectorAll('.pile'))p.classList.toggle('hover',p===t)}});
+function vel(d){const h=d.hist;if(h.length<2)return[0,0];const a=h[0],b=h[h.length-1],dt=Math.max(16,b.t-a.t)/1000;return[(b.x-a.x)/dt,(b.y-a.y)/dt]}
+function flickPile(x,y,v,slot){const L=Math.hypot(v[0],v[1]);if(L<1)return null;const ps=[...document.querySelectorAll('.pile')];const c=S&&S.P[me].hand[slot];let best=null,bs=1e9;
+ for(const p of ps){const r=p.getBoundingClientRect(),px=r.left+r.width/2-x,py=r.top+r.height/2-y,pl=Math.hypot(px,py)||1;const ang=Math.acos(Math.max(-1,Math.min(1,(px*v[0]+py*v[1])/(pl*L))))*180/Math.PI;
+  if(ang>C.flickAng)continue;const ok=c&&S&&fits(c,S.piles[+p.dataset.p]?.top,S.cfg.wrap);const score=ang-(ok?1000:0);if(score<bs){bs=score;best=p}}return best}
+function throwTo(d,pile,x,y){for(const p of document.querySelectorAll('.pile'))p.classList.remove('hover');for(const c of document.querySelectorAll('.stkTarget'))c.classList.remove('stkTarget');
+ if(e_ghost(d,x,y));const g=d.ghost,pe=document.querySelectorAll('.pile')[pile];d.el.style.opacity='';showTargets(null);audioInit();nz(.12,.05,700,3200,'bandpass',0,.8);
+ if(!pe||C.throwMs<=0){g&&g.remove();act(d.slot,pile);return}const r=pe.getBoundingClientRect(),tx=r.left+r.width/2,ty=r.top+r.height/2;
+ const sc=(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--pw'))||80)/(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--cw'))||72);
+ const an=g.animate([{transform:`translate(${x}px,${y}px) translate(-50%,-50%) rotate(-4deg) scale(1.05)`},{transform:`translate(${tx}px,${ty}px) translate(-50%,-50%) rotate(${(tx>x?1:-1)*200}deg) scale(${sc})`}],{duration:C.throwMs,easing:'cubic-bezier(.2,.7,.4,1)',fill:'forwards'});
+ d.el.style.opacity=.3;an.onfinish=()=>{g.remove();d.el.style.opacity='';act(d.slot,pile)}}
+function e_ghost(d,x,y){if(d.ghost)return;const g=d.el.cloneNode(true);g.style.cssText=`position:fixed;z-index:40;pointer-events:none;left:0;top:0;--w:var(--cw);transform:translate(${x}px,${y}px) translate(-50%,-50%)`;document.body.append(g);d.ghost=g}
 function handAt(x,y,from){if(!S||!S.cfg.stack)return null;const p=S.P[me];for(const c of document.querySelectorAll('#myHand .card:not(.empty)')){const i=+c.dataset.slot;if(i===from)continue;const r=c.getBoundingClientRect();
  if(x>=r.left-6&&x<=r.right+6&&y>=r.top-6&&y<=r.bottom+6&&p.hand[i]&&p.hand[from]&&p.hand[i][1]===p.hand[from][1])return i}return null}
 function tapCard(slot){if(!S)return act(slot,-1);const p=S.P[me],c=p.hand[slot];if(c&&!playable(c,slot,p)&&stackable(slot,p)){const j=p.hand.findIndex((d,k)=>k!==slot&&d&&d[1]===c[1]&&rem(p.sealed[k])<=0);if(j>=0)return stack(slot,j)}act(slot,-1)}
 function stack(from,to){audioInit();if(mode==='guest'){net&&net.send({k:'act',a:{t:'stack',from,to}});return}if(G&&!tryStack(0,from,to)){SE.bad();jolt(from)}}
-function pileAt(x,y){let best=null,bd=1e9;for(const p of document.querySelectorAll('.pile')){const r=p.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,d=Math.hypot(x-cx,y-cy);if(d<Math.max(r.width,r.height)*1.1&&d<bd){bd=d;best=p}}return best}
+function pileAt(x,y){for(const p of document.querySelectorAll('.pile')){const r=p.getBoundingClientRect();if(x>=r.left-10&&x<=r.right+10&&y>=r.top-10&&y<=r.bottom+10)return p}return null}
 const endDrag=e=>{if(!drag||e.pointerId!==drag.id)return;const d=drag;drag=null;for(const p of document.querySelectorAll('.pile'))p.classList.remove('hover');
  if(d.ghost)d.ghost.remove();d.el.style.opacity='';if(e.pointerType!=='mouse')showTargets(null);if(e.type==='pointercancel')return;
- for(const c of document.querySelectorAll('.stkTarget'))c.classList.remove('stkTarget');if(d.moved){const hc=handAt(e.clientX,e.clientY,d.slot);if(hc!=null)stack(d.slot,hc);else{const t=pileAt(e.clientX,e.clientY);if(t)act(d.slot,+t.dataset.p)}}else tapCard(d.slot);if(e.pointerType==='mouse')setTimeout(()=>{const h=document.querySelector('#myHand .card:hover');showTargets(h&&!h.classList.contains('empty')?+h.dataset.slot:null)},30)};
+ for(const c of document.querySelectorAll('.stkTarget'))c.classList.remove('stkTarget');if(d.moved){const hc=handAt(e.clientX,e.clientY,d.slot);if(hc!=null)stack(d.slot,hc);else{const t=pileAt(e.clientX,e.clientY);if(t)act(d.slot,+t.dataset.p);else if(C.flick){const v=vel(d),sp=Math.hypot(v[0],v[1]),dv=[e.clientX-d.x,e.clientY-d.y];const f=flickPile(e.clientX,e.clientY,sp>150?v:dv,d.slot);if(f&&(sp>=C.flickSpd*.5||Math.hypot(dv[0],dv[1])>=C.flickDist)){act(d.slot,+f.dataset.p)}}}}else tapCard(d.slot);if(e.pointerType==='mouse')setTimeout(()=>{const h=document.querySelector('#myHand .card:hover');showTargets(h&&!h.classList.contains('empty')?+h.dataset.slot:null)},30)};
 addEventListener('pointerup',endDrag);addEventListener('pointercancel',endDrag);
 addEventListener('keydown',e=>{const k=+e.key;if(k>=1&&k<=9&&S&&k<=S.P[me].hand.length)act(k-1,-1)});
 function jolt(slot){const w=$('#myHand').children[slot];if(!w)return;w.animate([{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'none'}],{duration:160})}
@@ -476,6 +490,6 @@ function handleEv(e){const mine=e.p===me,col=mine?'#ffb347':'#46d3e0';
   $('#ovStats').innerHTML=`<tr><th></th><th>${esc(nm[me])}</th><th>${esc(nm[1-me])}</th></tr><tr><td>出した枚数</td><td>${st[me].plays||0}</td><td>${st[1-me].plays||0}</td></tr><tr><td>最大コンボ</td><td>${st[me].max||0}</td><td>${st[1-me].max||0}</td></tr><tr><td>確定したコンボ</td><td>${st[me].combos||0}</td><td>${st[1-me].combos||0}</td></tr>`+(t?`<tr><td>試合時間</td><td colspan="2">${Math.floor(t/60)}分${Math.round(t%60)}秒</td></tr>`:'');
   $('#over').hidden=false;(w===me?SE.win:SE.lose)();$('#bAgain').textContent=mode==='guest'?'もう一度（相手に頼む）':'もう一度'},700);if(e.w===me){flash(.4);burst(innerWidth/2,innerHeight/2,'#e9c46a',100,560,1.5,6)}}}
 buildSettings();applyLocal();
-window.__t={get G(){return G},get S(){return S},tryPlay,newGame,C,act,get me(){return me},showTargets};
+window.__t={get G(){return G},get S(){return S},tryPlay,newGame,C,act,get me(){return me},showTargets,flickPile,get drag(){return drag},pub:()=>publish()};
 }
 </script></body></html>
